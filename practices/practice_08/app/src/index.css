@@ -1,0 +1,70 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Дизайн-токены Study Space (практики 4–5 + shadcn/ui).
+ * Основной акцент: #7357df (252 67% 61%), тёмный сайдбар: #17192d (235 32% 13%),
+ * фон рабочей области: #f5f6fa (232 33% 97%), текст: #24263b (235 24% 19%).
+ */
+@layer base {
+  :root {
+    --background: 232 33% 97%;
+    --foreground: 235 24% 19%;
+    --sidebar: 235 32% 13%;
+    --sidebar-foreground: 237 16% 69%;
+    --card: 0 0% 100%;
+    --card-foreground: 235 24% 19%;
+    --primary: 252 67% 61%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 252 56% 96%;
+    --secondary-foreground: 257 31% 43%;
+    --muted: 234 29% 95%;
+    --muted-foreground: 234 11% 52%;
+    --accent: 253 67% 96%;
+    --accent-foreground: 254 45% 44%;
+    --destructive: 12 58% 46%;
+    --destructive-foreground: 0 0% 100%;
+    --success: 162 44% 37%;
+    --success-foreground: 0 0% 100%;
+    --warning: 32 63% 46%;
+    --warning-foreground: 0 0% 100%;
+    --border: 240 23% 94%;
+    --input: 240 20% 89%;
+    --ring: 252 67% 61%;
+    --radius: 0.75rem;
+  }
+
+  * {
+    @apply border-border box-border;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply m-0 bg-background font-sans text-foreground antialiased;
+    font-weight: 500;
+  }
+}
+
+/* Фирменное кольцо прогресса Study Space («Твой прогресс») */
+.study-progress-ring {
+  width: 152px;
+  height: 152px;
+  border-radius: 9999px;
+  background: conic-gradient(from 0deg, hsl(var(--primary)) var(--progress, 0%), #f1eef9 var(--progress, 0%));
+  padding: 11px;
+}
+
+/* Цветовые точки дисциплин из практик 4–5 */
+.course-dot-purple { color: #7c5fd3; }
+.course-dot-blue { color: #4f7ec4; }
+.course-dot-orange { color: #cc884a; }
+.course-dot-teal { color: #399884; }
+
+.stat-tone-purple { color: #7c5fd3; background: #f1edfc; }
+.stat-tone-blue { color: #4f7ec4; background: #edf3fd; }
+.stat-tone-teal { color: #399884; background: #eaf7f1; }
+.stat-tone-orange { color: #cc884a; background: #fff3e8; }

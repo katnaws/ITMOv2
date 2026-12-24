@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Study Space — Исходное состояние до доработки (v1)</title>
+  <style>
+    body { margin: 0; font-family: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f6fa; color: #24263b; }
+    .note { background: #25283c; color: #f1f1f8; padding: 12px 24px; font-size: 13px; line-height: 1.5; }
+    .note code { color: #d2c4ff; }
+    .shell { display: grid; grid-template-columns: 220px 1fr; min-height: calc(100vh - 46px); }
+    aside { background: #17192d; color: #a5a6bc; padding: 28px 20px; }
+    .brand { color: #fff; font-weight: 800; font-size: 21px; margin-bottom: 28px; }
+    .brand span { font-weight: 500; color: #bcaaff; }
+    .main { padding: 28px 32px; }
+    .modal-card { max-width: 460px; background: #fff; border: 1px solid #ebe8f4; border-radius: 16px; padding: 24px; box-shadow: 0 16px 48px rgba(23,25,45,0.12); }
+    label { display: flex; flex-direction: column; gap: 8px; font-size: 12px; font-weight: 700; color: #76788e; margin-bottom: 14px; }
+    input { padding: 11px 12px; border: 1px solid #e6e4ee; border-radius: 8px; font-size: 14px; outline: none; }
+    .actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px; }
+    .btn { padding: 11px 16px; border-radius: 8px; border: 0; font-weight: 700; font-size: 13px; }
+    .btn-sec { background: #f3f1fb; color: #67539b; }
+    .btn-pri { background: #7357df; color: #fff; }
+  </style>
+</head>
+<body>
+  <div class="note">
+    <strong>Исходный вариант Study Space (до доработки в Практике 8):</strong> в форме <code>TaskForm</code> не было синхронной блокировки двойного клика (<code>inFlightRef</code>), строка из пробелов проходила <code>required</code>, не было компонентной библиотеки (<code>shadcn/ui</code> + Radix Dialog), в фильтрах стоял <code>outline: none</code>, а при ошибке 502 отсутствовал блок повтора отправки и скелетоны загрузки.
+  </div>
+  <div class="shell">
+    <aside>
+      <div class="brand">study<span>space</span></div>
+      <div style="font-size:13px;color:#d2c4ff;background:#34304f;padding:10px 12px;border-radius:8px;">Обзор</div>
+    </aside>
+    <div class="main">
+      <h1 style="margin:0 0 18px;font-size:26px;">Модалка «Новое задание» (до ревью с AI)</h1>
+      <div class="modal-card">
+        <h2 style="margin:0 0 6px;font-size:19px;">Новое задание</h2>
+        <p style="margin:0 0 18px;font-size:12px;color:#9192a7;">Нативный <code>&lt;dialog&gt;</code> без пополевой валидации пробелов и без кнопки «Повторить отправку» при сбое API.</p>
+        <label>Название задания<input value="   " placeholder="Например, подготовить защиту" /></label>
+        <label>Курс<input placeholder="Название предмета" /></label>
+        <label>Дедлайн<input type="date" value="2026-12-28" /></label>
+        <div class="actions">
+          <button class="btn btn-sec">Отмена</button>
+          <button class="btn btn-pri">Добавить задание</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

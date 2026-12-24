@@ -72,3 +72,43 @@
 | 10 | Тестирование клиентской части с AI | Проверяются состояния интерфейса: загрузка, пустые данные, успешный результат и ошибка. Ответы сервера подменяются тестовыми данными | 1 |
 | 11 | Тестирование клиентской части с AI | Хотя бы один тест проверяет основной пользовательский сценарий на клиенте от действия до видимого результата | 1 |
 | | | **Итого** | **12** |
+
+---
+
+## Подготовленные материалы и запуск проекта (Study Space)
+
+Фронтенд разработан для сквозного проекта курса — планировщика учебных задач **Study Space** поверх реального MCP-сервера `study_tracker` (SQLite).
+
+### Выбранная библиотека компонентов и стек
+- **Библиотека компонентов:** **`shadcn/ui` на базе примитивов Radix UI** (`@radix-ui/react-dialog`, `@radix-ui/react-label`, `@radix-ui/react-slot`) + `class-variance-authority` (`cva`), `clsx`, `tailwind-merge` и `lucide-react` (исходники переиспользуемых компонентов: [`app/src/components/ui/`](app/src/components/ui/)).
+- **Стек:** React 19, TypeScript, Vite 6, Tailwind CSS 3 (единые дизайн-токены темы в [`app/src/index.css`](app/src/index.css)), Python 3 HTTP/MCP-мост ([`backend/server.py`](backend/server.py)).
+- **Тестирование:** `Vitest` + `React Testing Library` + `@testing-library/user-event` и `Playwright Test`.
+
+### Команды установки, запуска и тестирования (из корня репозитория)
+
+1. **Установка зависимостей:**
+   ```bash
+   npm --prefix practices/practice_08/app install
+   ```
+2. **Сборка фронтенда и запуск приложения с реальным MCP backend:**
+   ```bash
+   npm --prefix practices/practice_08/app run build
+   python3 practices/practice_08/backend/server.py --port 8788
+   ```
+   - Демо-режим с предзаполненными задачами: `http://127.0.0.1:8788/?mode=demo`
+   - Постоянная база заданий `study_tracker`: `http://127.0.0.1:8788/?mode=real`
+   - Чистая временная база (показ пустого состояния → первой задачи): `http://127.0.0.1:8788/?mode=empty`
+3. **Запуск всех клиентских тестов (Vitest + React Testing Library):**
+   ```bash
+   npm --prefix practices/practice_08/app test
+   ```
+4. **Запуск браузерных E2E-тестов с реальным MCP backend (Playwright Test):**
+   ```bash
+   npm --prefix practices/practice_08/app run test:e2e
+   ```
+
+### Навигация по артефактам сдачи
+- **Спецификация сценария и правил поведения:** [`SPEC.md`](SPEC.md)
+- **Макеты с AI:** первичный вариант [`mockup/mockup-v1-ai-initial.html`](mockup/mockup-v1-ai-initial.html), доработанный интерактивный прототип всех 6 состояний [`mockup/mockup-v2-refined.html`](mockup/mockup-v2-refined.html), описание изменений [`mockup/MOCKUP_NOTES.md`](mockup/MOCKUP_NOTES.md)
+- **Отчёт об использовании AI (промпты, исправления, проверка тестов мутацией):** [`AI_USAGE.md`](AI_USAGE.md)
+- **Скриншоты состояний и протоколы тестов:** папка [`evidence/`](evidence/) ([`vitest-results.txt`](evidence/vitest-results.txt), [`playwright-results.txt`](evidence/playwright-results.txt) и снимки `01`–`08`)

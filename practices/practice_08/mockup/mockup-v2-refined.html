@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Study Space — Доработанный макет v2 (shadcn/ui в фирменном стиле практик 4–5)</title>
+  <style>
+    :root {
+      --bg: #f5f6fa;
+      --surface: #ffffff;
+      --fg: #24263b;
+      --muted: #888a9c;
+      --border: #ececf3;
+      --sidebar: #17192d;
+      --primary: #7357df;
+      --primary-hover: #6345cf;
+      --primary-soft: #f1edfc;
+      --ring: #7357df;
+      --danger: #b43c2f;
+      --danger-bg: #fff1ed;
+      --danger-border: #f5cfc5;
+      --teal: #2f8a77;
+      --teal-bg: #eaf7f1;
+      --blue: #4674ba;
+      --blue-bg: #edf3fd;
+      --orange: #c07b39;
+      --orange-bg: #fff3e8;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+    }
+    .proto-bar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: #101223;
+      border-bottom: 1px solid #282b45;
+      padding: 10px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .proto-bar span {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #a994db;
+      margin-right: 6px;
+    }
+    .proto-tab {
+      background: #1f223a;
+      color: #cfd1e6;
+      border: 1px solid #323659;
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .proto-tab.active {
+      background: var(--primary);
+      border-color: #9e88f5;
+      color: #fff;
+    }
+    .proto-tab:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 2px solid var(--ring);
+      outline-offset: 2px;
+    }
+    .shell { display: flex; min-height: calc(100vh - 50px); }
+    .sidebar {
+      width: 232px;
+      flex-shrink: 0;
+      background: var(--sidebar);
+      color: #a5a6bc;
+      padding: 28px 20px 20px;
+      display: flex;
+      flex-direction: column;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; color: #fff; font-size: 22px; font-weight: 800; letter-spacing: -0.8px; }
+    .brand-badge { width: 38px; height: 40px; border-radius: 11px; background: #2a2547; color: #bcaaff; display: grid; place-items: center; font-size: 18px; }
+    .brand small { display: block; font-size: 9px; letter-spacing: 1.8px; color: #74778f; font-weight: 700; margin-top: 3px; }
+    .ws-box { margin-top: 28px; border: 1px solid #303247; border-radius: 10px; padding: 11px; color: #e5e5ef; font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+    .ws-avatar { width: 30px; height: 30px; border-radius: 8px; background: #6960a2; color: #fff; display: grid; place-items: center; }
+    .nav-cap { font-size: 10px; letter-spacing: 1.5px; color: #74768e; font-weight: 700; margin: 26px 8px 10px; }
+    .nav-item { padding: 11px 12px; border-radius: 8px; font-size: 13px; color: #a7a9c0; margin-bottom: 4px; display: flex; justify-content: space-between; align-items: center; }
+    .nav-item.active { background: #34304f; color: #d2c4ff; font-weight: 700; }
+    .side-foot { margin-top: auto; border-top: 1px solid #2b2d43; padding-top: 14px; font-size: 12px; display: flex; align-items: center; gap: 8px; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: #73c6a9; }
+    .main { flex: 1; min-width: 0; }
+    .topbar { height: 68px; background: #fff; border-bottom: 1px solid #e7e8ef; padding: 0 32px; display: flex; align-items: center; justify-content: space-between; }
+    .crumb { font-size: 13px; color: #8c8ea3; }
+    .crumb strong { color: #3d3f56; }
+    .seg { display: flex; background: #f3f3f8; padding: 4px; border-radius: 9px; gap: 4px; font-size: 12px; }
+    .seg span { padding: 6px 12px; border-radius: 6px; color: #77798f; font-weight: 600; }
+    .seg span.on { background: #fff; color: #5f49b7; box-shadow: 0 2px 6px rgba(34,34,56,0.06); }
+    .content { padding: 28px 32px 40px; max-width: 1280px; }
+    .heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 22px; }
+    .eyebrow { font-size: 10px; font-weight: 800; letter-spacing: 1.8px; color: #8a8ba1; margin-bottom: 6px; }
+    h1 { margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -0.9px; }
+    .sub { margin: 6px 0 0; font-size: 13px; color: #818398; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 10px 18px; border-radius: 8px; font-size: 13px; font-weight: 700; border: 1px solid transparent; cursor: pointer; }
+    .btn-primary { background: var(--primary); color: #fff; box-shadow: 0 3px 8px rgba(115,87,223,0.22); }
+    .btn-primary[disabled] { opacity: 0.6; cursor: not-allowed; }
+    .btn-secondary { background: #f3f1fb; color: #5e4996; }
+    .btn-outline-danger { background: #fff; border-color: var(--danger-border); color: var(--danger); min-height: 34px; padding: 6px 12px; font-size: 12px; }
+    .demo-strip { background: #efecfb; border: 1px solid #e3dcf8; color: #6752a8; border-radius: 9px; padding: 11px 15px; font-size: 12px; font-weight: 600; margin-bottom: 18px; }
+    .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 24px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+    .stat { padding: 18px 20px; }
+    .stat-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: #6f7288; font-weight: 600; }
+    .stat-ico { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; font-weight: 800; font-size: 13px; }
+    .stat strong { display: block; font-size: 31px; font-weight: 800; margin: 8px 0 6px; letter-spacing: -1px; }
+    .stat small { font-size: 11px; color: #8c8ea1; }
+    .grid-2 { display: grid; grid-template-columns: minmax(0, 1fr) 276px; gap: 22px; align-items: start; }
+    .panel-pad { padding: 22px 24px; }
+    .tabs { display: flex; gap: 18px; padding: 0 24px; border-bottom: 1px solid var(--border); font-size: 12px; color: #888a9d; }
+    .tabs span { padding: 11px 0; border-bottom: 2px solid transparent; }
+    .tabs span.active { color: var(--primary); border-bottom-color: var(--primary); font-weight: 700; }
+    .task-row { display: grid; grid-template-columns: minmax(0, 1fr) 120px 128px; gap: 12px; align-items: center; padding: 16px 24px; border-bottom: 1px solid #f1f1f6; font-size: 13px; }
+    .pill { display: inline-flex; align-items: center; gap: 5px; padding: 5px 9px; border-radius: 6px; font-size: 11px; font-weight: 700; }
+    .ring-chart { width: 138px; height: 138px; margin: 10px auto 12px; border-radius: 50%; background: conic-gradient(#8b6ee3 40%, #f1eef9 0); padding: 11px; display: grid; place-items: center; }
+    .ring-inner { width: 100%; height: 100%; border-radius: 50%; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .modal-stage { background: rgba(23, 25, 45, 0.38); border-radius: 14px; padding: 26px 18px; display: grid; place-items: center; }
+    .dialog-box { width: 100%; max-width: 460px; background: #fff; border: 1px solid #ebe8f4; border-radius: 16px; padding: 24px; box-shadow: 0 24px 70px rgba(23,25,45,0.28); }
+    .field { margin-bottom: 15px; }
+    .field label { display: block; font-size: 12px; font-weight: 700; color: #5f6279; margin-bottom: 7px; }
+    .field input { width: 100%; min-height: 42px; padding: 10px 12px; border: 1px solid #dcd9ea; border-radius: 8px; font-size: 14px; color: #24263b; background: #fcfcfe; }
+    .field input.err { border-color: var(--danger); background: #fffafa; }
+    .err-msg { color: var(--danger); font-size: 12px; font-weight: 600; margin-top: 5px; }
+    .alert-err { background: var(--danger-bg); border: 1px solid var(--danger-border); color: var(--danger); border-radius: 10px; padding: 12px 14px; font-size: 12px; margin-bottom: 14px; }
+    .toast-demo { display: inline-flex; align-items: center; gap: 8px; background: #25283c; color: #f1f1f8; padding: 12px 18px; border-radius: 10px; font-size: 13px; font-weight: 600; margin-top: 14px; }
+    .skel { height: 18px; border-radius: 8px; background: linear-gradient(90deg, #eceaf6 25%, #f5f4fb 50%, #eceaf6 75%); }
+    @media (max-width: 960px) {
+      .shell { display: block; }
+      .sidebar { width: 100%; padding: 16px 20px; }
+      .stats { grid-template-columns: repeat(2, 1fr); }
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+    [data-view] { display: none; }
+    [data-view].on { display: block; }
+  </style>
+</head>
+<body>
+  <div class="proto-bar" role="navigation" aria-label="Состояния макета Study Space v2">
+    <span>Макет Study Space v2 (shadcn/ui):</span>
+    <button class="proto-tab active" onclick="pick('overview', this)">1. Исходный экран (Обзор)</button>
+    <button class="proto-tab" onclick="pick('modal-create', this)">2. Диалог «Новое задание» + фокус</button>
+    <button class="proto-tab" onclick="pick('loading', this)">3. Загрузка и блокировка повтора</button>
+    <button class="proto-tab" onclick="pick('success', this)">4. Результат + перенос дедлайна</button>
+    <button class="proto-tab" onclick="pick('empty', this)">5. Пустые данные</button>
+    <button class="proto-tab" onclick="pick('error', this)">6. Ошибка валидации и API 502</button>
+  </div>
+
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-badge">📖</span>
+        <div>study<span style="font-weight:500">space</span><small>ЛИЧНЫЙ КАБИНЕТ</small></div>
+      </div>
+      <div class="ws-box"><span class="ws-avatar">S</span><div>Моя учёба<div style="font-size:11px;color:#8a8ca5;font-weight:500">Этот семестр</div></div></div>
+      <div class="nav-cap">ПРОСТРАНСТВО</div>
+      <div class="nav-item active"><span>Обзор</span></div>
+      <div class="nav-item"><span>Все задания</span><span style="background:#26293f;padding:2px 7px;border-radius:5px;font-size:11px">5</span></div>
+      <div class="nav-item"><span>Дедлайны</span></div>
+      <div class="side-foot"><span class="dot"></span>MCP подключён · История MCP</div>
+    </aside>
+
+    <div class="main">
+      <div class="topbar">
+        <div class="crumb">Моя учёба &nbsp;/&nbsp; <strong>Обзор</strong></div>
+        <div class="seg"><span>Мои задания</span><span class="on">🧪 Демо</span></div>
+      </div>
+
+      <div class="content">
+        <!-- 1. OVERVIEW -->
+        <section data-view="overview" class="on">
+          <div class="heading">
+            <div>
+              <div class="eyebrow">ТВОЙ УЧЕБНЫЙ РИТМ</div>
+              <h1>Всё по плану.</h1>
+              <p class="sub">четверг, 24 декабря · Этот семестр · компоненты shadcn/ui + Radix Dialog</p>
+            </div>
+            <button class="btn btn-primary">+ Добавить задание</button>
+          </div>
+          <div class="demo-strip">🧪 Деморежим: можно попробовать всё. Ваши задания хранятся отдельно.</div>
+          <div class="stats">
+            <div class="card stat"><div class="stat-head"><span>Всего заданий</span><span class="stat-ico" style="background:var(--primary-soft);color:var(--primary)">5</span></div><strong>5</strong><small>3 курса в пространстве</small></div>
+            <div class="card stat"><div class="stat-head"><span>В работе</span><span class="stat-ico" style="background:var(--blue-bg);color:var(--blue)">⏱</span></div><strong>2</strong><small>Шаг за шагом к результату</small></div>
+            <div class="card stat"><div class="stat-head"><span>Выполнено</span><span class="stat-ico" style="background:var(--teal-bg);color:var(--teal)">✓</span></div><strong>1</strong><small>20% от всех заданий</small></div>
+            <div class="card stat"><div class="stat-head"><span>Просрочено</span><span class="stat-ico" style="background:var(--orange-bg);color:var(--orange)">!</span></div><strong>1</strong><small>Стоит уделить внимание</small></div>
+          </div>
+          <div class="grid-2">
+            <div class="card">
+              <div class="panel-pad" style="padding-bottom:12px">
+                <h2 style="margin:0;font-size:17px">Задания <span style="background:#f3f2f8;color:#78748c;font-size:12px;padding:2px 8px;border-radius:6px">5</span></h2>
+              </div>
+              <div class="tabs"><span class="active">Все (5)</span><span>К выполнению</span><span>В работе</span><span>Готово</span></div>
+              <div class="task-row">
+                <div><strong>Написать рефлексию по AI-инструментам</strong><div style="font-size:11px;color:var(--primary);margin-top:4px">● Технологии ИИ</div></div>
+                <div style="color:var(--danger);font-size:12px">23 дек. · 1 дн. назад ✏️</div>
+                <div><span class="pill" style="background:#f2f3f6;color:#686b7d">○ К выполнению</span></div>
+              </div>
+              <div class="task-row">
+                <div><strong>Собрать витрину компонентов shadcn/ui</strong><div style="font-size:11px;color:var(--blue);margin-top:4px">● Технологии ИИ</div></div>
+                <div style="font-size:12px;color:#6d7086">26 дек. · Через 2 дн. ✏️</div>
+                <div><span class="pill" style="background:var(--orange-bg);color:var(--orange)">⏱ В работе</span></div>
+              </div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:16px">
+              <div class="card panel-pad" style="text-align:center">
+                <div style="text-align:left;font-weight:800;font-size:14px">Твой прогресс ✨</div>
+                <div class="ring-chart"><div class="ring-inner"><strong style="font-size:26px">20%</strong><small style="font-size:11px;color:#8e90a4">выполнено</small></div></div>
+                <div style="font-size:12px;color:#888a9e">1 из 5 заданий позади</div>
+              </div>
+              <div class="card" style="padding:16px;background:#f0ecf9;border-color:#e4dcf7;color:#6e59a3;font-size:12px">
+                <strong>В своём темпе</strong>
+                <p style="margin:6px 0 0;line-height:1.6">Следующий шаг — «Написать рефлексию по AI-инструментам».</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. MODAL CREATE -->
+        <section data-view="modal-create">
+          <div class="modal-stage">
+            <div class="dialog-box" role="dialog" aria-labelledby="m-create">
+              <h2 id="m-create" style="margin:0 0 6px;font-size:19px">Новое задание (Radix Dialog)</h2>
+              <p style="margin:0 0 18px;font-size:12px;color:#85879c">Все поля имеют явные Label, видимое кольцо фокуса и отправку по Enter.</p>
+              <div class="field">
+                <label for="mc-title">Название задания *</label>
+                <input id="mc-title" style="outline:2px solid var(--ring);outline-offset:2px" value="Защитить практику 8 по фронтенду" />
+              </div>
+              <div class="field">
+                <label for="mc-course">Курс *</label>
+                <input id="mc-course" value="Технологии ИИ" />
+              </div>
+              <div class="field">
+                <label for="mc-date">Дедлайн (ГГГГ-ММ-ДД) *</label>
+                <input id="mc-date" value="2026-12-28" />
+              </div>
+              <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:18px">
+                <button class="btn btn-secondary">Отмена (Esc)</button>
+                <button class="btn btn-primary">+ Добавить задание</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. LOADING -->
+        <section data-view="loading">
+          <div class="stats">
+            <div class="card stat"><div class="skel" style="width:60%"></div><div class="skel" style="width:35%;height:30px;margin-top:12px"></div></div>
+            <div class="card stat"><div class="skel" style="width:60%"></div><div class="skel" style="width:35%;height:30px;margin-top:12px"></div></div>
+            <div class="card stat"><div class="skel" style="width:60%"></div><div class="skel" style="width:35%;height:30px;margin-top:12px"></div></div>
+            <div class="card stat"><div class="skel" style="width:60%"></div><div class="skel" style="width:35%;height:30px;margin-top:12px"></div></div>
+          </div>
+          <div class="modal-stage">
+            <div class="dialog-box">
+              <h2 style="margin:0 0 8px;font-size:19px">Отправка формы (защита inFlightRef)</h2>
+              <p style="margin:0 0 16px;font-size:12px;color:#85879c">Повторный клик и нажатие Enter заблокированы до завершения запроса.</p>
+              <div class="field"><label>Название задания *</label><input disabled value="Защитить практику 8 по фронтенду" /></div>
+              <div style="display:flex;justify-content:flex-end;gap:10px">
+                <button class="btn btn-secondary" disabled>Отмена</button>
+                <button class="btn btn-primary" disabled aria-busy="true">⏳ Сохраняем…</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. SUCCESS + DEADLINE DIALOG -->
+        <section data-view="success">
+          <div class="card panel-pad">
+            <h2 style="margin:0 0 8px;font-size:18px">Задание создано и отображается в таблице</h2>
+            <div class="task-row" style="background:#faf9ff;border:1px solid #dfd8fb;border-radius:10px">
+              <div><strong>Защитить практику 8 по фронтенду</strong> <span class="pill" style="background:var(--primary);color:#fff;margin-left:6px">Новое</span><div style="font-size:11px;color:var(--primary);margin-top:4px">● Технологии ИИ</div></div>
+              <div style="font-size:12px">28 дек. · Через 4 дн. ✏️</div>
+              <div><span class="pill" style="background:var(--teal-bg);color:var(--teal)">✓ Готово</span></div>
+            </div>
+            <div class="toast-demo" role="status">✓ Задание «Защитить практику 8 по фронтенду» добавлено</div>
+          </div>
+        </section>
+
+        <!-- 5. EMPTY -->
+        <section data-view="empty">
+          <div class="card" style="padding:52px 24px;text-align:center">
+            <div style="width:56px;height:56px;margin:0 auto 14px;border-radius:14px;background:#f2effb;color:var(--primary);display:grid;place-items:center;font-size:24px">📖</div>
+            <h2 style="margin:0 0 8px;font-size:18px">Начнём с первого задания</h2>
+            <p style="margin:0 auto 18px;max-width:380px;font-size:13px;color:#8c8ea2">Добавьте учебное задание — здесь появятся дедлайны, прогресс семестра и ближайшие сдачи.</p>
+            <button class="btn btn-primary">+ Добавить первое задание</button>
+          </div>
+        </section>
+
+        <!-- 6. ERROR -->
+        <section data-view="error">
+          <div class="modal-stage">
+            <div class="dialog-box">
+              <h2 style="margin:0 0 12px;font-size:19px">Новое задание — обработка ошибок</h2>
+              <div class="alert-err" role="alert">
+                <strong>Не удалось сохранить задание (HTTP 502)</strong>
+                <div style="margin:4px 0 10px">Сервер MCP временно недоступен. Введённые вами данные сохранены в полях.</div>
+                <button class="btn btn-outline-danger">↻ Повторить отправку</button>
+              </div>
+              <div class="field">
+                <label>Название задания *</label>
+                <input class="err" value="   " />
+                <div class="err-msg">Введите название задания (строка из пробелов не подходит)</div>
+              </div>
+              <div class="field">
+                <label>Курс *</label>
+                <input value="Технологии ИИ" />
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function pick(id, btn) {
+      document.querySelectorAll('[data-view]').forEach(s => s.classList.remove('on'));
+      document.querySelector('[data-view="' + id + '"]').classList.add('on');
+      document.querySelectorAll('.proto-tab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    }
+  </script>
+</body>
+</html>
