@@ -1,0 +1,695 @@
+{
+  "name": "Practice 7.2 - WF2: Weekly Issue Stats & AI Digest",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * MON"
+            }
+          ]
+        }
+      },
+      "id": "5f5beaa5-3425-4b0a-b239-ac29a0c03977",
+      "name": "Weekly Cron (Mon 09:00)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "9a6ce74e-2c02-46d6-956b-ab8383067b0b",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// === Конфигурация Workflow 2 (Еженедельная статистика) ===\nconst owner = 'katnaws';\nconst repo = 'n8n-ai-review-demo';\n// Укажите ваш Gmail-адрес получателя отчёта:\nconst recipient_email = 'YOUR_EMAIL@gmail.com';\nconst timezone = 'Europe/Moscow';\n\n// Для ручного теста конкретного периода задайте даты в формате 'YYYY-MM-DD'.\n// Оставьте пустыми (''), чтобы автоматически брать последние 7 дней включительно.\nconst custom_start_date = '';\nconst custom_end_date = '';\n\nconst labels = {\n  bug: 'bug',\n  task: 'task',\n  feature: 'feature',\n  triage: 'needs-triage',\n};\n// =========================================================\n\nconst repoFullName = `${owner}/${repo}`;\nif (!/^[\\w.-]+\\/[\\w.-]+$/.test(repoFullName)) {\n  throw new Error('Invalid owner/repo configuration');\n}\n\nfunction formatDateInTz(date, tz) {\n  return new Intl.DateTimeFormat('en-CA', {\n    timeZone: tz,\n    year: 'numeric',\n    month: '2-digit',\n    day: '2-digit',\n  }).format(date);\n}\n\nconst now = new Date();\nconst todayStr = formatDateInTz(now, timezone);\nconst endDateStr = custom_end_date.trim() || todayStr;\n\nlet startDateStr = custom_start_date.trim();\nif (!startDateStr) {\n  const endAnchor = new Date(endDateStr + 'T12:00:00Z');\n  endAnchor.setUTCDate(endAnchor.getUTCDate() - 6);\n  startDateStr = endAnchor.toISOString().slice(0, 10);\n}\n\nif (!/^\\d{4}-\\d{2}-\\d{2}$/.test(startDateStr) || !/^\\d{4}-\\d{2}-\\d{2}$/.test(endDateStr) || startDateStr > endDateStr) {\n  throw new Error(`Invalid date window: ${startDateStr} .. ${endDateStr}`);\n}\n\n// Используем запас по UTC для параметра since в GitHub API, а точные границы фильтруем в Code node\nconst sinceQueryDate = new Date(startDateStr + 'T00:00:00Z');\nsinceQueryDate.setUTCHours(sinceQueryDate.getUTCHours() - 14);\nconst sinceQueryIso = sinceQueryDate.toISOString();\n\nconst baseIssuesUrl = `https://api.github.com/repos/${repoFullName}/issues`;\nconst commonQuery = `state=all&since=${encodeURIComponent(sinceQueryIso)}&per_page=100`;\n\nreturn [{\n  json: {\n    owner,\n    repo,\n    repo_full_name: repoFullName,\n    recipient_email: recipient_email.trim(),\n    timezone,\n    week_start: startDateStr,\n    week_end: endDateStr,\n    week_key: `${repoFullName}:${startDateStr}`,\n    labels,\n    urls: {\n      bug: `${baseIssuesUrl}?${commonQuery}&labels=${encodeURIComponent(labels.bug)}`,\n      task: `${baseIssuesUrl}?${commonQuery}&labels=${encodeURIComponent(labels.task)}`,\n      feature: `${baseIssuesUrl}?${commonQuery}&labels=${encodeURIComponent(labels.feature)}`,\n      unclassified: `${baseIssuesUrl}?${commonQuery}`,\n    }\n  }\n}];"
+      },
+      "id": "516b8114-4a56-4749-b7d4-e1b678f3fed4",
+      "name": "Stats Config & Date Window",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        256,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Stats Config & Date Window').first().json.urls.bug }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          },
+          "pagination": {
+            "pagination": {
+              "paginationMode": "responseContainsNextURL",
+              "nextURL": "={{ ($response.headers?.link ?? '').match(/<([^>]+)>;\\s*rel=\"next\"/)?.[1] ?? $('Stats Config & Date Window').first().json.urls.bug }}",
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ !/;\\s*rel=\"next\"/.test($response.headers?.link ?? '') }}",
+              "limitPagesFetched": true,
+              "maxRequests": 10,
+              "requestInterval": 250
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "id": "9888304e-8d12-48aa-9bfd-8d15ece47cf0",
+      "name": "GitHub API 1: bug Issues",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        512,
+        96
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Stats Config & Date Window').first().json.urls.task }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          },
+          "pagination": {
+            "pagination": {
+              "paginationMode": "responseContainsNextURL",
+              "nextURL": "={{ ($response.headers?.link ?? '').match(/<([^>]+)>;\\s*rel=\"next\"/)?.[1] ?? $('Stats Config & Date Window').first().json.urls.task }}",
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ !/;\\s*rel=\"next\"/.test($response.headers?.link ?? '') }}",
+              "limitPagesFetched": true,
+              "maxRequests": 10,
+              "requestInterval": 250
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "id": "2007fa50-a022-44c7-a3bb-eaf0ef940957",
+      "name": "GitHub API 2: task Issues",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        752,
+        96
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Stats Config & Date Window').first().json.urls.feature }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          },
+          "pagination": {
+            "pagination": {
+              "paginationMode": "responseContainsNextURL",
+              "nextURL": "={{ ($response.headers?.link ?? '').match(/<([^>]+)>;\\s*rel=\"next\"/)?.[1] ?? $('Stats Config & Date Window').first().json.urls.feature }}",
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ !/;\\s*rel=\"next\"/.test($response.headers?.link ?? '') }}",
+              "limitPagesFetched": true,
+              "maxRequests": 10,
+              "requestInterval": 250
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "id": "86b14e9c-92f3-4131-a1c0-40e4a0614e64",
+      "name": "GitHub API 3: feature Issues",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        992,
+        96
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Stats Config & Date Window').first().json.urls.unclassified }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/vnd.github+json"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          },
+          "pagination": {
+            "pagination": {
+              "paginationMode": "responseContainsNextURL",
+              "nextURL": "={{ ($response.headers?.link ?? '').match(/<([^>]+)>;\\s*rel=\"next\"/)?.[1] ?? $('Stats Config & Date Window').first().json.urls.unclassified }}",
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ !/;\\s*rel=\"next\"/.test($response.headers?.link ?? '') }}",
+              "limitPagesFetched": true,
+              "maxRequests": 10,
+              "requestInterval": 250
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "id": "85056aa7-4519-4cad-9a82-c41fc2a4dd4c",
+      "name": "GitHub API 4: unknown / needs-triage Issues",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1232,
+        96
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "l8SqyU1CsyyUnSF1",
+          "mode": "list",
+          "cachedResultName": "weekly_issue_stats",
+          "cachedResultUrl": "/projects/rQWpgHT1y7QfVqt6/datatables/l8SqyU1CsyyUnSF1"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "repo",
+              "keyValue": "={{ $('Stats Config & Date Window').first().json.repo_full_name }}"
+            }
+          ]
+        }
+      },
+      "id": "061849d1-2475-4e3c-9e77-36fccdb3f01e",
+      "name": "Load Weekly History",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1472,
+        96
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Stats Config & Date Window').first().json;\n\nfunction formatDateInTz(isoString, tz) {\n  const d = new Date(isoString);\n  if (Number.isNaN(d.getTime())) return '';\n  return new Intl.DateTimeFormat('en-CA', {\n    timeZone: tz,\n    year: 'numeric',\n    month: '2-digit',\n    day: '2-digit',\n  }).format(d);\n}\n\nfunction extractIssues(nodeItems) {\n  const result = [];\n  for (const item of nodeItems) {\n    const data = item?.json;\n    if (!data) continue;\n    if (Array.isArray(data.body)) {\n      result.push(...data.body);\n    } else if (Array.isArray(data.body?.items)) {\n      result.push(...data.body.items);\n    } else if (Array.isArray(data)) {\n      result.push(...data);\n    } else if (typeof data.number === 'number') {\n      result.push(data);\n    }\n  }\n  return result.filter(issue => {\n    if (!issue || typeof issue.number !== 'number' || issue.pull_request) return false;\n    const createdLocalDay = formatDateInTz(issue.created_at, cfg.timezone);\n    return createdLocalDay >= cfg.week_start && createdLocalDay <= cfg.week_end;\n  });\n}\n\nconst bugRaw = extractIssues($('GitHub API 1: bug Issues').all());\nconst taskRaw = extractIssues($('GitHub API 2: task Issues').all());\nconst featureRaw = extractIssues($('GitHub API 3: feature Issues').all());\nconst allRaw = extractIssues($('GitHub API 4: unknown / needs-triage Issues').all());\n\nconst knownLabels = new Set([\n  cfg.labels.bug.toLowerCase(),\n  cfg.labels.task.toLowerCase(),\n  cfg.labels.feature.toLowerCase(),\n]);\n\nconst unknownRaw = allRaw.filter(issue => {\n  const names = (issue.labels ?? []).map(l => (typeof l === 'string' ? l : l?.name ?? '').toLowerCase());\n  return !names.some(name => knownLabels.has(name));\n});\n\n// Дедупликация по номеру Issue с приоритетом bug -> feature -> task -> unknown\nconst issuesByNumber = new Map();\nfunction registerIssues(list, bucket) {\n  for (const issue of list) {\n    if (!issuesByNumber.has(issue.number)) {\n      issuesByNumber.set(issue.number, {\n        number: issue.number,\n        title: String(issue.title ?? '').slice(0, 160),\n        author: String(issue.user?.login ?? 'unknown'),\n        type: bucket,\n        created_at: issue.created_at,\n        html_url: issue.html_url,\n      });\n    }\n  }\n}\n\nregisterIssues(bugRaw, 'bug');\nregisterIssues(taskRaw, 'task');\nregisterIssues(featureRaw, 'feature');\nregisterIssues(unknownRaw, 'unknown');\n\nconst totals = { bug: 0, task: 0, feature: 0, unknown: 0, total: 0 };\nconst authorStatsMap = new Map();\n\nfor (const item of issuesByNumber.values()) {\n  totals[item.type] += 1;\n  totals.total += 1;\n  if (!authorStatsMap.has(item.author)) {\n    authorStatsMap.set(item.author, { login: item.author, total: 0, bug: 0, task: 0, feature: 0, unknown: 0 });\n  }\n  const entry = authorStatsMap.get(item.author);\n  entry.total += 1;\n  entry[item.type] += 1;\n}\n\nconst authorsList = Array.from(authorStatsMap.values()).sort(\n  (a, b) => b.total - a.total || a.login.localeCompare(b.login)\n);\nconst authorsSnapshot = Object.fromEntries(authorsList.map(a => [a.login, a.total]));\n\n// Поиск предыдущей недели в Data Table weekly_issue_stats\nconst historyItems = $('Load Weekly History').all()\n  .map(i => i?.json)\n  .filter(row => row && typeof row.week_start === 'string' && row.week_start < cfg.week_start);\n\nhistoryItems.sort((a, b) => b.week_start.localeCompare(a.week_start));\nconst previousWeek = historyItems[0] ?? null;\n\nfunction formatDelta(currentVal, prevVal) {\n  if (prevVal === null || prevVal === undefined) return 'н/д';\n  const diff = currentVal - Number(prevVal);\n  if (diff > 0) return `+${diff}`;\n  if (diff < 0) return `${diff}`;\n  return '0';\n}\n\nconst prevCounts = previousWeek\n  ? {\n      week_start: previousWeek.week_start,\n      week_end: previousWeek.week_end ?? '',\n      bug: Number(previousWeek.bug_count ?? 0),\n      task: Number(previousWeek.task_count ?? 0),\n      feature: Number(previousWeek.feature_count ?? 0),\n      unknown: Number(previousWeek.unknown_count ?? 0),\n      total: Number(previousWeek.total_count ?? 0),\n    }\n  : null;\n\nconst delta = {\n  has_previous_week: Boolean(prevCounts),\n  previous_period: prevCounts ? `${prevCounts.week_start}${prevCounts.week_end ? ' .. ' + prevCounts.week_end : ''}` : null,\n  bug: formatDelta(totals.bug, prevCounts?.bug),\n  task: formatDelta(totals.task, prevCounts?.task),\n  feature: formatDelta(totals.feature, prevCounts?.feature),\n  unknown: formatDelta(totals.unknown, prevCounts?.unknown),\n  total: formatDelta(totals.total, prevCounts?.total),\n};\n\nconst nowIso = new Date().toISOString();\n\nreturn [{\n  json: {\n    config: cfg,\n    totals_by_type: totals,\n    previous_week: prevCounts,\n    delta_by_type: delta,\n    authors_breakdown: authorsList,\n    authors_snapshot: authorsSnapshot,\n    raw_request_counts: {\n      api_1_bug: bugRaw.length,\n      api_2_task: taskRaw.length,\n      api_3_feature: featureRaw.length,\n      api_4_unknown_or_triage: unknownRaw.length,\n    },\n    week_row: {\n      week_key: cfg.week_key,\n      repo: cfg.repo_full_name,\n      week_start: cfg.week_start,\n      week_end: cfg.week_end,\n      bug_count: totals.bug,\n      task_count: totals.task,\n      feature_count: totals.feature,\n      unknown_count: totals.unknown,\n      total_count: totals.total,\n      authors_json: JSON.stringify(authorsSnapshot),\n      created_at: nowIso,\n    }\n  }\n}];"
+      },
+      "id": "ecaebea7-e794-4e5c-a0e3-fb00d1d10a39",
+      "name": "Group Stats & Compute Delta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1728,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "value": "l8SqyU1CsyyUnSF1",
+          "mode": "list",
+          "cachedResultName": "weekly_issue_stats",
+          "cachedResultUrl": "/projects/rQWpgHT1y7QfVqt6/datatables/l8SqyU1CsyyUnSF1"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "week_key",
+              "keyValue": "={{ $json.week_row.week_key }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "week_key": "={{ $json.week_row.week_key }}",
+            "repo": "={{ $json.week_row.repo }}",
+            "week_start": "={{ $json.week_row.week_start }}",
+            "week_end": "={{ $json.week_row.week_end }}",
+            "bug_count": "={{ $json.week_row.bug_count }}",
+            "task_count": "={{ $json.week_row.task_count }}",
+            "feature_count": "={{ $json.week_row.feature_count }}",
+            "unknown_count": "={{ $json.week_row.unknown_count }}",
+            "total_count": "={{ $json.week_row.total_count }}",
+            "authors_json": "={{ $json.week_row.authors_json }}",
+            "created_at": "={{ $json.week_row.created_at }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "week_key",
+              "displayName": "week_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "repo",
+              "displayName": "repo",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "week_start",
+              "displayName": "week_start",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "week_end",
+              "displayName": "week_end",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "bug_count",
+              "displayName": "bug_count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "task_count",
+              "displayName": "task_count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "feature_count",
+              "displayName": "feature_count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "unknown_count",
+              "displayName": "unknown_count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "total_count",
+              "displayName": "total_count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "authors_json",
+              "displayName": "authors_json",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "f3a0a241-f060-4091-9407-181fcafc5faa",
+      "name": "Save Weekly Stats",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1984,
+        96
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "const stats = $('Group Stats & Compute Delta').first().json;\nreturn [{\n  json: {\n    summary_payload: JSON.stringify({\n      repository: stats.config.repo_full_name,\n      period: `${stats.config.week_start} .. ${stats.config.week_end}`,\n      totals_by_type: stats.totals_by_type,\n      previous_week: stats.previous_week,\n      delta_by_type: stats.delta_by_type,\n      top_authors: stats.authors_breakdown.slice(0, 10),\n    }, null, 2)\n  }\n}];"
+      },
+      "id": "2c121a05-7759-4f9d-a33b-fe803d851110",
+      "name": "Prepare AI Digest Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2224,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Ты — аналитик инженерной команды. На основе агрегированной еженедельной статистики GitHub Issues и динамики (Δ) к прошлой неделе напиши короткий аналитический блок «AI-комментарий недели» на русском языке.\n\nТребования:\n- Ровно 2–4 коротких содержательных пункта (каждый пункт с новой строки, начинается с «- »).\n- Опирайся ТОЛЬКО на переданные цифры: отметь динамику общего потока и типов (bug / task / feature / unknown), долю неразобранных задач (unknown / needs-triage), активность авторов и 1 практический фокус на следующую неделю.\n- Если за неделю 0 Issues или нет данных прошлой недели (Δ = \"н/д\"), корректно и спокойно отрази это без выдумывания фактов.\n- Не используй Markdown-заголовки (#), таблицы и кодовые блоки — только 2–4 строки списком с «- ».\n\nДанные недели (JSON):\n{{ $json.summary_payload }}"
+      },
+      "id": "23dcb062-7147-4b65-896b-fd6e4e2c75b5",
+      "name": "Generate AI Weekly Commentary",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [
+        2464,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "model": "gpt-5.2",
+        "options": {}
+      },
+      "id": "b53f932d-d47a-45c0-aadc-f9443a19aa80",
+      "name": "OpenAI Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1,
+      "position": [
+        2496,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const stats = $('Group Stats & Compute Delta').first().json;\nconst llmOut = $input.first()?.json ?? {};\nconst rawAiText = String(llmOut.text ?? llmOut.output ?? '').trim();\n\nconst { config, totals_by_type: totals, previous_week: prev, delta_by_type: delta, authors_breakdown: authors } = stats;\n\nif (!config.recipient_email || config.recipient_email === 'YOUR_EMAIL@gmail.com' || !config.recipient_email.includes('@')) {\n  throw new Error('Укажите реальный адрес получателя recipient_email в ноде \"Stats Config & Date Window\" перед отправкой письма');\n}\n\nfunction escapeHtml(str) {\n  return String(str ?? '')\n    .replace(/&/g, '&amp;')\n    .replace(/</g, '&lt;')\n    .replace(/>/g, '&gt;')\n    .replace(/\"/g, '&quot;')\n    .replace(/'/g, '&#39;');\n}\n\nfunction deltaBadge(val, invertGood = false) {\n  const s = String(val ?? 'н/д');\n  let bg = '#f3f4f6';\n  let fg = '#374151';\n  if (s.startsWith('+')) {\n    bg = invertGood ? '#fef2f2' : '#ecfdf5';\n    fg = invertGood ? '#b91c1c' : '#047857';\n  } else if (s.startsWith('-')) {\n    bg = invertGood ? '#ecfdf5' : '#eff6ff';\n    fg = invertGood ? '#047857' : '#1d4ed8';\n  }\n  return `<span style=\"display:inline-block;padding:2px 8px;border-radius:12px;background:${bg};color:${fg};font-weight:600;font-size:12px;\">${escapeHtml(s)}</span>`;\n}\n\nfunction sharePct(count) {\n  if (!totals.total) return '0%';\n  return `${Math.round((count / totals.total) * 100)}%`;\n}\n\nconst typeRows = [\n  { key: 'bug', label: 'Bug (ошибки)', count: totals.bug, prev: prev?.bug, delta: delta.bug, invert: true },\n  { key: 'task', label: 'Task (задачи / вопросы)', count: totals.task, prev: prev?.task, delta: delta.task, invert: false },\n  { key: 'feature', label: 'Feature (новые фичи)', count: totals.feature, prev: prev?.feature, delta: delta.feature, invert: false },\n  { key: 'unknown', label: 'Unknown / needs-triage', count: totals.unknown, prev: prev?.unknown, delta: delta.unknown, invert: true },\n];\n\nconst typeRowsHtml = typeRows.map(r => `\n  <tr>\n    <td style=\"padding:10px 12px;border-bottom:1px solid #e5e7eb;font-weight:500;\">${escapeHtml(r.label)}</td>\n    <td style=\"padding:10px 12px;border-bottom:1px solid #e5e7eb;text-align:right;font-weight:600;\">${r.count}</td>\n    <td style=\"padding:10px 12px;border-bottom:1px solid #e5e7eb;text-align:right;color:#6b7280;\">${r.prev ?? '—'}</td>\n    <td style=\"padding:10px 12px;border-bottom:1px solid #e5e7eb;text-align:right;\">${deltaBadge(r.delta, r.invert)}</td>\n    <td style=\"padding:10px 12px;border-bottom:1px solid #e5e7eb;text-align:right;color:#6b7280;\">${sharePct(r.count)}</td>\n  </tr>`).join('');\n\nconst authorRowsHtml = authors.length > 0\n  ? authors.map(a => `\n  <tr>\n    <td style=\"padding:9px 12px;border-bottom:1px solid #e5e7eb;font-weight:500;\">@${escapeHtml(a.login)}</td>\n    <td style=\"padding:9px 12px;border-bottom:1px solid #e5e7eb;text-align:right;font-weight:600;\">${a.total}</td>\n    <td style=\"padding:9px 12px;border-bottom:1px solid #e5e7eb;text-align:right;color:#4b5563;\">${a.bug} / ${a.task} / ${a.feature} / ${a.unknown}</td>\n  </tr>`).join('')\n  : `\n  <tr>\n    <td colspan=\"3\" style=\"padding:12px;border-bottom:1px solid #e5e7eb;text-align:center;color:#6b7280;\">За выбранный период новых Issues не создано (0 авторов)</td>\n  </tr>`;\n\nconst aiBullets = rawAiText\n  .split(/\\r?\\n/)\n  .map(line => line.trim().replace(/^[-*•\\d.)]+\\s*/, ''))\n  .filter(Boolean)\n  .slice(0, 4);\n\nconst aiHtmlItems = (aiBullets.length > 0\n  ? aiBullets\n  : ['Данные за период обработаны автоматически; аномалий не выявлено.']\n).map(point => `<li style=\"margin-bottom:6px;line-height:1.5;\">${escapeHtml(point)}</li>`).join('');\n\nconst emptyBanner = totals.total === 0\n  ? `<div style=\"margin:16px 0;padding:12px 14px;border-radius:8px;background:#fffbeb;border:1px solid #fde68a;color:#92400e;font-size:13px;\">За период <strong>${escapeHtml(config.week_start)} .. ${escapeHtml(config.week_end)}</strong> новых Issues не поступало. Отчёт сформирован автоматически с пустой таблицей.</div>`\n  : '';\n\nconst prevNote = delta.has_previous_week\n  ? `Сравнение Δ выполнено с предыдущей записью в Data Table (${escapeHtml(delta.previous_period)}).`\n  : 'Предыдущая запись в Data Table отсутствует (первая зафиксированная неделя, Δ = н/д).';\n\nconst subject = `Weekly issue stats for ${config.repo_full_name} (${config.week_start} .. ${config.week_end})`;\n\nconst html = `<!DOCTYPE html>\n<html lang=\"ru\">\n<head><meta charset=\"UTF-8\"></head>\n<body style=\"margin:0;padding:24px;background:#f9fafb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#111827;\">\n  <div style=\"max-width:680px;margin:0 auto;background:#ffffff;border:1px solid #e5e7eb;border-radius:12px;overflow:hidden;\">\n    <div style=\"padding:20px 24px;background:#111827;color:#ffffff;\">\n      <div style=\"font-size:12px;text-transform:uppercase;letter-spacing:0.06em;color:#9ca3af;\">GitHub Issues Weekly Digest</div>\n      <h1 style=\"margin:6px 0 4px;font-size:20px;\">${escapeHtml(config.repo_full_name)}</h1>\n      <div style=\"font-size:13px;color:#d1d5db;\">Период: ${escapeHtml(config.week_start)} .. ${escapeHtml(config.week_end)} (${escapeHtml(config.timezone)})</div>\n    </div>\n    <div style=\"padding:20px 24px;\">\n      ${emptyBanner}\n      <h2 style=\"margin:0 0 10px;font-size:16px;color:#111827;\">1. Итоги по типам Issues</h2>\n      <p style=\"margin:0 0 12px;font-size:12px;color:#6b7280;\">${prevNote}</p>\n      <table style=\"width:100%;border-collapse:collapse;font-size:14px;margin-bottom:24px;\">\n        <thead>\n          <tr style=\"background:#f3f4f6;text-align:left;\">\n            <th style=\"padding:10px 12px;border-bottom:2px solid #e5e7eb;\">Тип Issue</th>\n            <th style=\"padding:10px 12px;border-bottom:2px solid #e5e7eb;text-align:right;\">Текущая неделя</th>\n            <th style=\"padding:10px 12px;border-bottom:2px solid #e5e7eb;text-align:right;\">Прошлая неделя</th>\n            <th style=\"padding:10px 12px;border-bottom:2px solid #e5e7eb;text-align:right;\">Δ</th>\n            <th style=\"padding:10px 12px;border-bottom:2px solid #e5e7eb;text-align:right;\">Доля</th>\n          </tr>\n        </thead>\n        <tbody>\n          ${typeRowsHtml}\n          <tr style=\"background:#f9fafb;font-weight:700;\">\n            <td style=\"padding:10px 12px;border-top:2px solid #d1d5db;\">Итого</td>\n            <td style=\"padding:10px 12px;border-top:2px solid #d1d5db;text-align:right;\">${totals.total}</td>\n            <td style=\"padding:10px 12px;border-top:2px solid #d1d5db;text-align:right;color:#6b7280;\">${prev?.total ?? '—'}</td>\n            <td style=\"padding:10px 12px;border-top:2px solid #d1d5db;text-align:right;\">${deltaBadge(delta.total, false)}</td>\n            <td style=\"padding:10px 12px;border-top:2px solid #d1d5db;text-align:right;\">100%</td>\n          </tr>\n        </tbody>\n      </table>\n\n      <h2 style=\"margin:0 0 10px;font-size:16px;color:#111827;\">2. Breakdown по авторам</h2>\n      <table style=\"width:100%;border-collapse:collapse;font-size:14px;margin-bottom:24px;\">\n        <thead>\n          <tr style=\"background:#f3f4f6;text-align:left;\">\n            <th style=\"padding:10px 12px;border-bottom:2px solid #e5e7eb;\">Автор</th>\n            <th style=\"padding:10px 12px;border-bottom:2px solid #e5e7eb;text-align:right;\">Всего Issues</th>\n            <th style=\"padding:10px 12px;border-bottom:2px solid #e5e7eb;text-align:right;\">bug / task / feature / unknown</th>\n          </tr>\n        </thead>\n        <tbody>\n          ${authorRowsHtml}\n        </tbody>\n      </table>\n\n      <div style=\"padding:16px 18px;border-radius:10px;background:#eff6ff;border:1px solid #bfdbfe;\">\n        <h2 style=\"margin:0 0 8px;font-size:15px;color:#1e3a8a;\">AI-комментарий недели</h2>\n        <ul style=\"margin:0;padding-left:18px;font-size:14px;color:#1e40af;\">\n          ${aiHtmlItems}\n        </ul>\n      </div>\n    </div>\n    <div style=\"padding:12px 24px;background:#f9fafb;border-top:1px solid #e5e7eb;font-size:12px;color:#6b7280;\">\n      Сформировано автоматически в n8n · Data Table: weekly_issue_stats (${escapeHtml(config.week_key)})\n    </div>\n  </div>\n</body>\n</html>`;\n\nreturn [{\n  json: {\n    recipient_email: config.recipient_email,\n    email_subject: subject,\n    email_html: html,\n    week_key: config.week_key,\n    totals_by_type: totals,\n    delta_by_type: delta,\n    authors_snapshot: stats.authors_snapshot,\n    ai_commentary: aiBullets\n  }\n}];"
+      },
+      "id": "e9640909-f51c-4de4-83cd-bd7d4f2cf232",
+      "name": "Compose HTML Email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2816,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $json.recipient_email }}",
+        "toEmail": "={{ $json.recipient_email }}",
+        "subject": "={{ $json.email_subject }}",
+        "html": "={{ $json.email_html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        3040,
+        96
+      ],
+      "id": "c9adda4b-8483-466a-9ce6-a6b58ef8af7e",
+      "name": "Send Weekly Report (SMTP)",
+      "webhookId": "dbf06725-202a-4dc4-8ad6-d8dd63330d58"
+    }
+  ],
+  "connections": {
+    "Weekly Cron (Mon 09:00)": {
+      "main": [
+        [
+          {
+            "node": "Stats Config & Date Window",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Stats Config & Date Window",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Stats Config & Date Window": {
+      "main": [
+        [
+          {
+            "node": "GitHub API 1: bug Issues",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GitHub API 1: bug Issues": {
+      "main": [
+        [
+          {
+            "node": "GitHub API 2: task Issues",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GitHub API 2: task Issues": {
+      "main": [
+        [
+          {
+            "node": "GitHub API 3: feature Issues",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GitHub API 3: feature Issues": {
+      "main": [
+        [
+          {
+            "node": "GitHub API 4: unknown / needs-triage Issues",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GitHub API 4: unknown / needs-triage Issues": {
+      "main": [
+        [
+          {
+            "node": "Load Weekly History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Weekly History": {
+      "main": [
+        [
+          {
+            "node": "Group Stats & Compute Delta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Group Stats & Compute Delta": {
+      "main": [
+        [
+          {
+            "node": "Save Weekly Stats",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Weekly Stats": {
+      "main": [
+        [
+          {
+            "node": "Prepare AI Digest Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare AI Digest Prompt": {
+      "main": [
+        [
+          {
+            "node": "Generate AI Weekly Commentary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Generate AI Weekly Commentary",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate AI Weekly Commentary": {
+      "main": [
+        [
+          {
+            "node": "Compose HTML Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compose HTML Email": {
+      "main": [
+        [
+          {
+            "node": "Send Weekly Report (SMTP)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Moscow",
+    "binaryMode": "separate",
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all",
+    "saveManualExecutions": true,
+    "saveExecutionProgress": true
+  },
+  "nodeGroups": [],
+  "tags": []
+}
